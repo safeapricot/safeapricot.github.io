@@ -129,7 +129,7 @@ const I18N = {
       'Bütün Furret çizimleri Twitter <a href="https://x.com/ke_mo_suke" target="_blank" rel="noopener">けもすけ @ke_mo_suke</a> tarafından çizilmiştir.',
     side_left: 'Sol',
     side_right: 'Sağ',
-    inst_default: 'Varsayılan (Akustik)',
+    inst_default: 'Akustik',
     inst_continued: (sideLabel, instName) => `${sideLabel}: ${instName} (devam)`,
     mario_egg: "it's-a me, furret! 🍄✨",
     about_html: (x, y) =>
@@ -198,7 +198,7 @@ const I18N = {
       'All Furret illustrations were drawn by <a href="https://x.com/ke_mo_suke" target="_blank" rel="noopener">けもすけ @ke_mo_suke</a> on Twitter.',
     side_left: 'Left',
     side_right: 'Right',
-    inst_default: 'Default (Acoustic)',
+    inst_default: 'Acoustic',
     inst_continued: (sideLabel, instName) => `${sideLabel}: ${instName} (continued)`,
     mario_egg: "it's-a me, furret! 🍄✨",
     about_html: (x, y) =>
@@ -1468,6 +1468,7 @@ function initBackgroundWaves() {
   let rightMidTimer = null;
 
   function triggerSideChange(side, modeId, isContinuation) {
+    if (sideMode[side] === modeId) return;
     sideMode[side] = modeId;
     sideFlash[side] = 1;
     melodyHistory = [];
@@ -1570,7 +1571,7 @@ function initBackgroundWaves() {
       }
     }
 
-    // 1) Aynı teli art arda 10 kez çalınca o tarafın çalgısını değiştir (tekrarda varsayılana dön)
+    // 1) Aynı teli art arda 10 kez çalınca o tarafın çalgısını değiştir (yalnızca sol 6. tel Rhodes <-> Akustik arasında geçiş yapar)
     const rep = repeatTracker[line.side];
     if (rep.idx === line.sideIndex && now - rep.lastT < 1800) {
       rep.count++;
@@ -1584,7 +1585,10 @@ function initBackgroundWaves() {
       rep.count = 0;
       const list = line.side === 'left' ? LEFT_INSTRUMENTS : RIGHT_INSTRUMENTS;
       const targetId = list[line.sideIndex - 1] || 'default';
-      const nextMode = sideMode[line.side] === targetId ? 'default' : targetId;
+      const nextMode =
+        line.side === 'left' && line.sideIndex === 6 && sideMode.left === targetId
+          ? 'default'
+          : targetId;
       triggerSideChange(line.side, nextMode, false);
     }
 
