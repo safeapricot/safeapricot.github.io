@@ -46,6 +46,56 @@
     <h1 class="hello" data-i18n="hello">Hey selam. Ben Safa.</h1>
     <p class="hello-sub" id="helloSub">ama bana derler sefa</p>
 
+    <!-- Kick Canlı Yayın Kartı (Yayın açıkken otomatik görünür) -->
+    <section class="kick-live-section" id="kickLiveSection" hidden aria-live="polite">
+      <div class="kick-live-card" id="kickLiveCard">
+        <div class="kick-live-top">
+          <div class="kick-live-status-wrap">
+            <span class="kick-live-badge">
+              <span class="kick-live-dot" aria-hidden="true"></span>
+              <span data-i18n="kick_live_badge">CANLI</span>
+            </span>
+            <span class="kick-live-heading" data-i18n="kick_live_heading">Şu an Kick'te yayındayım!</span>
+          </div>
+          <div class="kick-live-meta">
+            <span class="kick-live-viewers" id="kickLiveViewers"></span>
+            <span class="kick-live-uptime" id="kickLiveUptime" hidden></span>
+          </div>
+        </div>
+        <div class="kick-live-body">
+          <div class="kick-live-media" id="kickLiveMedia">
+            <button type="button" class="kick-live-preview" id="kickPlayBtn" aria-label="Yayını burada izle">
+              <img class="kick-live-thumb" id="kickLiveThumb" src="furrets/uykulufurret.JPEG" alt="Kick canlı yayın önizlemesi" loading="lazy">
+              <span class="kick-live-play-overlay" aria-hidden="true">
+                <span class="kick-live-play-circle">
+                  <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l10.5-6.5z"/></svg>
+                </span>
+              </span>
+            </button>
+            <div class="kick-live-embed" id="kickLiveEmbed" hidden></div>
+          </div>
+          <div class="kick-live-info">
+            <div class="kick-live-details">
+              <div class="kick-live-title" id="kickLiveTitle"></div>
+              <span class="kick-live-category" id="kickLiveCategory" hidden></span>
+            </div>
+            <div class="kick-live-actions">
+              <button type="button" class="kick-btn kick-btn-embed" id="kickEmbedToggle" aria-expanded="false">
+                <span class="kick-btn-icon" id="kickEmbedToggleIcon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l10.5-6.5z"/></svg>
+                </span>
+                <span id="kickEmbedToggleText" data-i18n="kick_watch_here">Burada İzle</span>
+              </button>
+              <a class="kick-btn kick-btn-external" id="kickWatchLink" href="https://kick.com/safeapricot" target="_blank" rel="noopener">
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 3h5v5h2V6h2V3h6v5h-2v2h-2v4h2v2h2v5h-6v-3h-2v-2H8v5H3z"/></svg>
+                <span data-i18n="kick_watch_kick">Kick'te Aç</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section id="sosyal">
       <h2 data-i18n="socials_title">Sosyal Medya</h2>
       <div class="socials">
@@ -53,9 +103,13 @@
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31 31 0 0 0 0 12a31 31 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31 31 0 0 0 24 12a31 31 0 0 0-.5-5.8zM9.6 15.6V8.4l6.3 3.6z"/></svg>
           YouTube
         </a>
-        <a class="social kick" href="https://kick.com/safeapricot" target="_blank" rel="noopener">
+        <a class="social kick" id="kickSocialBtn" href="https://kick.com/safeapricot" target="_blank" rel="noopener">
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 3h5v5h2V6h2V3h6v5h-2v2h-2v4h2v2h2v5h-6v-3h-2v-2H8v5H3z"/></svg>
           Kick
+          <span class="kick-social-pill" id="kickSocialPill" hidden>
+            <span class="kick-live-dot" aria-hidden="true"></span>
+            <span data-i18n="kick_live_badge">CANLI</span>
+          </span>
         </a>
         <div class="social-dropdown">
           <button class="social instagram" type="button" aria-label="Instagram Hesapları">

@@ -4,6 +4,8 @@
 const LINKS = {
   youtube: 'https://www.youtube.com/@safeapricot',
   kick: 'https://kick.com/safeapricot',
+  kickChannel: 'safeapricot',
+  kickPlayerUrl: 'https://player.kick.com/safeapricot',
   instagram1: 'https://www.instagram.com/guvenlikayisi/',
   instagram2: 'https://www.instagram.com/safeapricot/',
   steam1: 'https://steamcommunity.com/id/safeapri',
@@ -100,6 +102,14 @@ const I18N = {
     lanyard_no_music: 'şu an Spotify dinlemiyor',
     lanyard_on_desktop: 'masaüstünde',
     lanyard_on_mobile: 'mobilde',
+    kick_live_badge: 'CANLI',
+    kick_live_heading: "Şu an Kick'te yayındayım!",
+    kick_watch_here: 'Burada İzle',
+    kick_close_player: 'Oynatıcıyı Kapat',
+    kick_watch_kick: "Kick'te Aç",
+    kick_viewers: (n) => `${Number(n || 0).toLocaleString('tr-TR')} izleyici`,
+    kick_untitled: 'Canlı Yayın',
+    kick_play_aria: 'Yayını burada izle',
     activity_title: 'günlük aktivite',
     activity_loading: 'aktivite verisi yükleniyor...',
     activity_empty: 'henüz kayıtlı aktivite yok',
@@ -169,6 +179,14 @@ const I18N = {
     lanyard_no_music: 'not listening to Spotify',
     lanyard_on_desktop: 'on desktop',
     lanyard_on_mobile: 'on mobile',
+    kick_live_badge: 'LIVE',
+    kick_live_heading: "I'm live on Kick right now!",
+    kick_watch_here: 'Watch Here',
+    kick_close_player: 'Close Player',
+    kick_watch_kick: 'Open on Kick',
+    kick_viewers: (n) => `${Number(n || 0).toLocaleString('en-US')} watching`,
+    kick_untitled: 'Live Stream',
+    kick_play_aria: 'Watch stream here',
     activity_title: 'daily activity',
     activity_loading: 'loading activity data...',
     activity_empty: 'no activity logged yet',
@@ -694,6 +712,195 @@ async function fetchLanyardWidget() {
 }
 fetchLanyardWidget();
 setInterval(fetchLanyardWidget, 15000);
+
+// ---------- Kick Canlı Yayın Algılama & Kart ----------
+let lastKickLiveData = null;
+let kickEmbedOpen = false;
+let kickUptimeTimer = null;
+let lastKickFetchAt = 0;
+
+const KICK_BTN_ICONS = {
+  play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l10.5-6.5z"/></svg>',
+  close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+};
+
+function formatKickUptime(createdAt, lang) {
+  if (!createdAt) return '';
+  let normalized = String(createdAt).trim();
+  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(normalized)) {
+    normalized = normalized.replace(' ', 'T') + 'Z';
+  }
+  const startMs = Date.parse(normalized);
+  if (!Number.isFinite(startMs)) return '';
+  const elapsedSec = Math.floor((Date.now() - startMs) / 1000);
+  if (elapsedSec < 0) return '';
+  const totalMin = Math.floor(elapsedSec / 60);
+  const h = Math.floor(totalMin / 60);
+  const m = totalMin % 60;
+  if (h === 0) return lang === 'en' ? `${m}m` : `${m}dk`;
+  if (m === 0) return lang === 'en' ? `${h}h` : `${h}s`;
+  return lang === 'en'
+    ? `${h}h ${String(m).padStart(2, '0')}m`
+    : `${h}s ${String(m).padStart(2, '0')}dk`;
+}
+
+function updateKickEmbedUi() {
+  const dict = I18N[currentLang];
+  const card = document.getElementById('kickLiveCard');
+  const playBtn = document.getElementById('kickPlayBtn');
+  const embedBox = document.getElementById('kickLiveEmbed');
+  const toggleBtn = document.getElementById('kickEmbedToggle');
+  const toggleIcon = document.getElementById('kickEmbedToggleIcon');
+  const toggleText = document.getElementById('kickEmbedToggleText');
+  if (!card || !playBtn || !embedBox || !toggleBtn) return;
+
+  card.classList.toggle('embed-open', kickEmbedOpen);
+  playBtn.hidden = kickEmbedOpen;
+  embedBox.hidden = !kickEmbedOpen;
+  toggleBtn.setAttribute('aria-expanded', String(kickEmbedOpen));
+  if (toggleIcon) toggleIcon.innerHTML = kickEmbedOpen ? KICK_BTN_ICONS.close : KICK_BTN_ICONS.play;
+  if (toggleText) toggleText.textContent = kickEmbedOpen ? dict.kick_close_player : dict.kick_watch_here;
+}
+
+function setKickEmbedOpen(open) {
+  kickEmbedOpen = Boolean(open);
+  const embedBox = document.getElementById('kickLiveEmbed');
+  if (embedBox) {
+    if (kickEmbedOpen) {
+      if (!embedBox.querySelector('iframe')) {
+        const iframe = document.createElement('iframe');
+        iframe.src = `${LINKS.kickPlayerUrl}?autoplay=true`;
+        iframe.title = `${LINKS.kickChannel} Kick`;
+        iframe.allowFullscreen = true;
+        iframe.allow = 'autoplay; fullscreen; picture-in-picture';
+        iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+        embedBox.appendChild(iframe);
+      }
+    } else {
+      embedBox.innerHTML = '';
+    }
+  }
+  updateKickEmbedUi();
+}
+
+function refreshKickUptimeText() {
+  const uptimeEl = document.getElementById('kickLiveUptime');
+  if (!uptimeEl || !lastKickLiveData) return;
+  const formatted = formatKickUptime(lastKickLiveData.created_at, currentLang);
+  uptimeEl.textContent = formatted;
+  uptimeEl.hidden = !formatted;
+}
+
+function renderKickLiveCard(data) {
+  const section = document.getElementById('kickLiveSection');
+  const socialBtn = document.getElementById('kickSocialBtn');
+  const socialPill = document.getElementById('kickSocialPill');
+  if (!section) return;
+
+  if (kickUptimeTimer) {
+    clearInterval(kickUptimeTimer);
+    kickUptimeTimer = null;
+  }
+
+  if (!data) {
+    section.hidden = true;
+    if (socialBtn) socialBtn.classList.remove('is-live');
+    if (socialPill) socialPill.hidden = true;
+    if (kickEmbedOpen) setKickEmbedOpen(false);
+    return;
+  }
+
+  const dict = I18N[currentLang];
+  section.hidden = false;
+  if (socialBtn) socialBtn.classList.add('is-live');
+  if (socialPill) socialPill.hidden = false;
+
+  const titleEl = document.getElementById('kickLiveTitle');
+  const catEl = document.getElementById('kickLiveCategory');
+  const viewersEl = document.getElementById('kickLiveViewers');
+  const thumbEl = document.getElementById('kickLiveThumb');
+  const playBtn = document.getElementById('kickPlayBtn');
+  const watchLink = document.getElementById('kickWatchLink');
+
+  if (titleEl) titleEl.textContent = (data.session_title || '').trim() || dict.kick_untitled;
+  if (catEl) {
+    const catName = data.category?.name || '';
+    catEl.textContent = catName;
+    catEl.hidden = !catName;
+  }
+  if (viewersEl) {
+    viewersEl.textContent = dict.kick_viewers(data.viewers ?? data.viewer_count ?? 0);
+  }
+  if (playBtn) playBtn.setAttribute('aria-label', dict.kick_play_aria);
+  if (watchLink) watchLink.href = LINKS.kick;
+
+  if (thumbEl) {
+    const nextSrc = data.thumbnail?.src || data.thumbnail?.url || '';
+    if (nextSrc && thumbEl.dataset.src !== nextSrc) {
+      thumbEl.dataset.src = nextSrc;
+      thumbEl.onerror = () => {
+        thumbEl.onerror = null;
+        thumbEl.src = 'furrets/uykulufurret.JPEG';
+      };
+      thumbEl.src = nextSrc;
+    } else if (!nextSrc) {
+      thumbEl.dataset.src = '';
+      thumbEl.src = 'furrets/uykulufurret.JPEG';
+    }
+  }
+
+  refreshKickUptimeText();
+  kickUptimeTimer = setInterval(refreshKickUptimeText, 30000);
+  updateKickEmbedUi();
+}
+
+const kickPlayBtnEl = document.getElementById('kickPlayBtn');
+if (kickPlayBtnEl) {
+  kickPlayBtnEl.addEventListener('click', () => setKickEmbedOpen(true));
+}
+const kickEmbedToggleEl = document.getElementById('kickEmbedToggle');
+if (kickEmbedToggleEl) {
+  kickEmbedToggleEl.addEventListener('click', () => setKickEmbedOpen(!kickEmbedOpen));
+}
+
+async function fetchKickLiveStatus() {
+  const section = document.getElementById('kickLiveSection');
+  if (!section) return;
+
+  if (new URLSearchParams(location.search).get('kickpreview') === '1') {
+    lastKickLiveData = {
+      session_title: 'Kodlama, sohbet & biraz da oyun 🎮',
+      viewers: 42,
+      created_at: new Date(Date.now() - (83 * 60 * 1000)).toISOString(),
+      category: { name: 'Just Chatting' },
+      thumbnail: { src: 'furrets/20231231_184429.JPEG' },
+    };
+    renderKickLiveCard(lastKickLiveData);
+    return;
+  }
+
+  lastKickFetchAt = Date.now();
+  try {
+    const res = await fetch(
+      `https://kick.com/api/v2/channels/${encodeURIComponent(LINKS.kickChannel)}/livestream`,
+      { cache: 'no-cache' }
+    );
+    if (!res.ok) return;
+    const json = await res.json();
+    lastKickLiveData = json && json.data ? json.data : null;
+    renderKickLiveCard(lastKickLiveData);
+  } catch (_) {}
+}
+
+fetchKickLiveStatus();
+setInterval(() => {
+  if (!document.hidden) fetchKickLiveStatus();
+}, 45000);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && Date.now() - lastKickFetchAt > 20000) {
+    fetchKickLiveStatus();
+  }
+});
 
 // ---------- 4 Adet Rastgele ve Benzersiz Furret Çerçevesi (2 Sol, 2 Sağ) ----------
 function assignRandomFurrets() {
@@ -1826,6 +2033,9 @@ function applyLang(lang) {
   }
   if (lastLanyardData) {
     renderLanyardCard(lastLanyardData);
+  }
+  if (lastKickLiveData) {
+    renderKickLiveCard(lastKickLiveData);
   }
   if (lastActivityData) {
     renderActivityWidget(lastActivityData);
